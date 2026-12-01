@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Configuración e Instalación del Android SDK para AGP 9.1.1 / compileSdk 37 / Build Tools 36.0.0
+# (la plataforma compileSdk 37 la descarga AGP durante la compilación de Gradle)
 ENV ANDROID_HOME=/opt/android-sdk
 ENV PATH=${PATH}:${ANDROID_HOME}/cmdline-tools/latest/bin:${ANDROID_HOME}/platform-tools
 
@@ -20,7 +21,7 @@ RUN mkdir -p ${ANDROID_HOME}/cmdline-tools && \
     mv ${ANDROID_HOME}/cmdline-tools/cmdline-tools ${ANDROID_HOME}/cmdline-tools/latest && \
     rm /tmp/cmdline-tools.zip && \
     yes | ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --licenses && \
-    ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager "platforms;android-37" "build-tools;36.0.0" "platform-tools"
+    ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager "build-tools;36.0.0" "platform-tools"
 
 # Copiar wrapper y archivos de configuración de Gradle
 COPY gradlew .
