@@ -5,9 +5,9 @@ FROM eclipse-temurin:17-jdk AS builder
 
 WORKDIR /app
 
-# Instalación de utilidades del sistema
+# Instalación de utilidades del sistema (incluye libatomic1 para Node/Yarn en Linux)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl unzip git \
+    curl unzip git libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 # Configuración e Instalación del Android SDK para AGP 9.1.1 / compileSdk 37 / Build Tools 36.0.0
