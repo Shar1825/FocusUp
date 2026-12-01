@@ -108,7 +108,6 @@ fun LoginScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Diego Islas Morales",
                             text = "FU",
                             fontWeight = FontWeight.ExtraBold,
                             fontSize = 28.sp,
@@ -164,6 +163,16 @@ fun LoginScreen(
 
                     Text(
                         text = "López Hernández Luis Ángel",
+                        fontSize = 12.sp,
+                        fontStyle = FontStyle.Italic,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "Diego Islas Morales",
                         fontSize = 12.sp,
                         fontStyle = FontStyle.Italic,
                         color = Color.Gray,

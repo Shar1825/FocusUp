@@ -1,6 +1,22 @@
 :{$PORT:8080} {
     root * /usr/share/caddy
     encode gzip zstd
+
+    # Tipos MIME explícitos para Kotlin WASM, JS y ES Modules (.mjs)
+    @wasm path *.wasm
+    header @wasm Content-Type "application/wasm"
+
+    @js path *.js
+    header @js Content-Type "application/javascript"
+
+    @mjs path *.mjs
+    header @mjs Content-Type "application/javascript"
+
+    # Sin caché para asegurar que focusup.js, focusup.wasm e index.html siempre entreguen los cambios nuevos
+    header Cache-Control "no-cache, no-store, must-revalidate"
+
+    # Enrutamiento SPA (Single Page Application)
     try_files {path} /index.html
+
     file_server
 }
