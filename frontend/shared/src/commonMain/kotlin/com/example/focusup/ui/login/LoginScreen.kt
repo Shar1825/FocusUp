@@ -170,6 +170,16 @@ fun LoginScreen(
                         textAlign = TextAlign.Center
                     )
 
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = "Diego Islas Morales",
+                        fontSize = 12.sp,
+                        fontStyle = FontStyle.Italic,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center
+                    )
+
                     Spacer(modifier = Modifier.height(16.dp))
 
                     // Campo Correo
