@@ -84,7 +84,7 @@ class DashboardViewModel(
                     }
                 }
 
-                Rol.ADMINISTRADOR -> {
+                Rol.ADMINISTRADOR, Rol.ADMIN -> {
                     val statsResult = adminService.getStatistics()
                     statsResult.onSuccess { stats ->
                         _uiState.update {

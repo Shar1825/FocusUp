@@ -13,6 +13,7 @@ internal data class InternalSesion(
     val estudianteId: Int,
     val objetivo: String,
     val duracionMin: Int,
+    val esDemo: Boolean = false,
     val fecha: LocalDate = LocalDate.now(),
     var estado: String = "EN_CURSO"
 )
@@ -37,21 +38,23 @@ object EstudioRepository {
     private fun ds() = DatabaseFactory.dataSource
 
     fun crearSesion(req: SesionRequest): SesionResponse {
+        val durEfectiva = if (req.duracionMin < 15 && !req.esDemo) 15 else req.duracionMin
         val ds = ds()
         if (ds == null) {
             val id = nextSesionId.getAndIncrement()
-            val sesion = InternalSesion(id, req.estudianteId, req.objetivo, req.duracionMin)
+            val sesion = InternalSesion(id, req.estudianteId, req.objetivo, durEfectiva, esDemo = req.esDemo)
             sesionesMap[id] = sesion
             return SesionResponse(id, "EN_CURSO")
         }
         return ds.connection.use { c ->
             c.prepareStatement(
-                "INSERT INTO sesiones (estudiante_id, objetivo, duracion_min, fecha, estado) VALUES (?, ?, ?, NOW(), 'EN_CURSO')",
+                "INSERT INTO sesiones (estudiante_id, objetivo, duracion_min, es_demo, fecha, estado) VALUES (?, ?, ?, ?, NOW(), 'EN_CURSO')",
                 Statement.RETURN_GENERATED_KEYS
             ).use { ps ->
                 ps.setInt(1, req.estudianteId)
                 ps.setString(2, req.objetivo)
-                ps.setInt(3, req.duracionMin)
+                ps.setInt(3, durEfectiva)
+                ps.setBoolean(4, req.esDemo)
                 ps.executeUpdate()
                 ps.generatedKeys.use { rs -> rs.next(); SesionResponse(rs.getInt(1), "EN_CURSO") }
             }
@@ -115,21 +118,32 @@ object EstudioRepository {
         }
     }
 
-    fun pendientes(): List<EvidenciaResumen> {
+    fun pendientes(docenteId: Int? = null): List<EvidenciaResumen> {
         val ds = ds()
         if (ds == null) {
-            return evidenciasMap.values.filter { it.estado == "PENDIENTE" }.mapNotNull { e ->
+            val estudianteIds = docenteId?.let { GrupoRepository.obtenerEstudiantesDeGruposDocente(it).map { u -> u.id }.toSet() }
+            return evidenciasMap.values.filter { e ->
+                e.estado == "PENDIENTE" && (estudianteIds == null || sesionesMap[e.sesionId]?.estudianteId in estudianteIds)
+            }.mapNotNull { e ->
                 val sesion = sesionesMap[e.sesionId] ?: return@mapNotNull null
                 val usuario = UsuarioRepository.buscarPorId(sesion.estudianteId)
                 EvidenciaResumen(e.id, e.sesionId, usuario?.nombre ?: "Estudiante #${sesion.estudianteId}", sesion.objetivo, e.estado)
             }
         }
         return ds.connection.use { c ->
-            c.prepareStatement(
+            val sql = if (docenteId != null) {
+                "SELECT DISTINCT e.id, e.sesion_id, u.nombre, s.objetivo, e.estado FROM evidencias e " +
+                        "JOIN sesiones s ON s.id = e.sesion_id JOIN usuarios u ON u.id = s.estudiante_id " +
+                        "JOIN grupo_estudiantes ge ON ge.estudiante_id = s.estudiante_id " +
+                        "JOIN grupos g ON g.id = ge.grupo_id " +
+                        "WHERE e.estado = 'PENDIENTE' AND g.docente_id = ? ORDER BY e.fecha"
+            } else {
                 "SELECT e.id, e.sesion_id, u.nombre, s.objetivo, e.estado FROM evidencias e " +
                         "JOIN sesiones s ON s.id = e.sesion_id JOIN usuarios u ON u.id = s.estudiante_id " +
                         "WHERE e.estado = 'PENDIENTE' ORDER BY e.fecha"
-            ).use { ps ->
+            }
+            c.prepareStatement(sql).use { ps ->
+                if (docenteId != null) ps.setInt(1, docenteId)
                 ps.executeQuery().use { rs ->
                     buildList {
                         while (rs.next()) add(
@@ -208,18 +222,18 @@ object EstudioRepository {
         }
     }
 
-    /** Minutos de estudio registrados en el día actual para un estudiante. */
+    /** Minutos de estudio registrados en el día actual para un estudiante. Excluye sesiones demo. */
     fun obtenerMinutosEstudioHoy(estudianteId: Int): Int {
         val ds = ds()
         if (ds == null) {
             val hoy = LocalDate.now()
             return sesionesMap.values
-                .filter { it.estudianteId == estudianteId && it.fecha == hoy && it.estado != "RECHAZADA" }
+                .filter { it.estudianteId == estudianteId && it.fecha == hoy && it.estado != "RECHAZADA" && !it.esDemo }
                 .sumOf { it.duracionMin }
         }
         return ds.connection.use { c ->
             c.prepareStatement(
-                "SELECT COALESCE(SUM(duracion_min), 0) FROM sesiones WHERE estudiante_id = ? AND DATE(fecha) = CURDATE() AND estado != 'RECHAZADA'"
+                "SELECT COALESCE(SUM(duracion_min), 0) FROM sesiones WHERE estudiante_id = ? AND DATE(fecha) = CURDATE() AND estado != 'RECHAZADA' AND (es_demo IS FALSE OR es_demo = 0)"
             ).use { ps ->
                 ps.setInt(1, estudianteId)
                 ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else 0 }
@@ -227,19 +241,19 @@ object EstudioRepository {
         }
     }
 
-    /** Racha de días consecutivos con sesiones validadas. */
+    /** Racha de días consecutivos con sesiones validadas. Excluye sesiones demo. */
     fun obtenerRachaDiasValidados(estudianteId: Int): Int {
         val ds = ds()
         val fechasValidadas: List<LocalDate> = if (ds == null) {
             sesionesMap.values
-                .filter { it.estudianteId == estudianteId && it.estado == "VALIDADA" }
+                .filter { it.estudianteId == estudianteId && it.estado == "VALIDADA" && !it.esDemo }
                 .map { it.fecha }
                 .distinct()
                 .sortedDescending()
         } else {
             ds.connection.use { c ->
                 c.prepareStatement(
-                    "SELECT DISTINCT DATE(fecha) AS fecha_dia FROM sesiones WHERE estudiante_id = ? AND estado = 'VALIDADA' ORDER BY fecha_dia DESC"
+                    "SELECT DISTINCT DATE(fecha) AS fecha_dia FROM sesiones WHERE estudiante_id = ? AND estado = 'VALIDADA' AND (es_demo IS FALSE OR es_demo = 0) ORDER BY fecha_dia DESC"
                 ).use { ps ->
                     ps.setInt(1, estudianteId)
                     ps.executeQuery().use { rs ->

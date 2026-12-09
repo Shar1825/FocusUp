@@ -1,5 +1,6 @@
 package com.example.focusup.network
 
+import com.example.focusup.data.esPlataformaWeb
 import com.example.focusup.model.ApiResponse
 import com.example.focusup.model.EvidenciaEstado
 import com.example.focusup.model.EvidenciaResumen
@@ -20,6 +21,9 @@ class EstudioService {
 
     private fun HttpRequestBuilder.agregarToken() {
         ApiConfig.tokenSesion?.let { header(HttpHeaders.Authorization, "Bearer $it") }
+        val platStr = if (esPlataformaWeb) "web" else "android"
+        header("plataforma", platStr)
+        header("X-Plataforma", platStr)
     }
 
     suspend fun crearSesion(req: SesionRequest): Result<SesionResponse> = safeApiCall {
@@ -55,8 +59,9 @@ class EstudioService {
         }
     }
 
-    suspend fun getEvidenciasPendientes(): Result<List<EvidenciaResumen>> = safeApiCall {
-        ApiConfig.client.get("${ApiConfig.BASE_URL}/api/evidencias/pendientes") { agregarToken() }
+    suspend fun getEvidenciasPendientes(docenteId: Int? = null): Result<List<EvidenciaResumen>> = safeApiCall {
+        val urlStr = if (docenteId != null) "${ApiConfig.BASE_URL}/api/evidencias/pendientes?docenteId=$docenteId" else "${ApiConfig.BASE_URL}/api/evidencias/pendientes"
+        ApiConfig.client.get(urlStr) { agregarToken() }
     }
 
     suspend fun validarEvidencia(id: Int, estado: String, comentario: String? = null): Result<EvidenciaEstado> = safeApiCall {

@@ -61,13 +61,13 @@ class LoginViewModel(
             try {
                 repository.login(actual.correo.trim(), actual.password)
                     .onSuccess { usuario ->
-                        if (esPlataformaWeb && usuario.rol != Rol.ADMINISTRADOR) {
+                        if (esPlataformaWeb && usuario.rol == Rol.ESTUDIANTE) {
                             runCatching { repository.logout() }
                             _uiState.update {
                                 it.copy(
                                     password = "",
                                     usuario = null,
-                                    error = "El acceso web es solo para administradores."
+                                    error = "Los estudiantes deben usar la app móvil"
                                 )
                             }
                         } else {

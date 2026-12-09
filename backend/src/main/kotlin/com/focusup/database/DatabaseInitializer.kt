@@ -148,6 +148,7 @@ object DatabaseInitializer {
                                 estudiante_id INT NOT NULL,
                                 objetivo VARCHAR(255) NOT NULL,
                                 duracion_min INT NOT NULL,
+                                es_demo BOOLEAN NOT NULL DEFAULT FALSE,
                                 fecha DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
                                 estado VARCHAR(50) NOT NULL DEFAULT 'EN_CURSO',
                                 FOREIGN KEY (estudiante_id) REFERENCES usuarios(id) ON DELETE CASCADE
@@ -157,6 +158,22 @@ object DatabaseInitializer {
                     } catch (e: Exception) {
                         logger.error("❌ Error creando tabla 'sesiones': ${e.message}", e)
                         println("❌ [FocusUp Server] Error creando tabla 'sesiones': ${e.message}")
+                    }
+
+                    // Migración segura para base de datos existente: agregar columna es_demo si no existe
+                    try {
+                        val meta = c.metaData
+                        val rs = meta.getColumns(null, null, "sesiones", "es_demo")
+                        val existeColumna = rs.next()
+                        rs.close()
+
+                        if (!existeColumna) {
+                            s.execute("ALTER TABLE sesiones ADD COLUMN es_demo BOOLEAN NOT NULL DEFAULT FALSE;")
+                            logger.info("🟢 [FocusUp Server] Columna 'es_demo' agregada exitosamente a la tabla 'sesiones'.")
+                            println("🟢 [FocusUp Server] Columna 'es_demo' agregada exitosamente a la tabla 'sesiones'.")
+                        }
+                    } catch (e: Exception) {
+                        logger.warn("Aviso al verificar/agregar columna 'es_demo' en 'sesiones': ${e.message}")
                     }
 
                     // 7. Tabla evidencias (Pomodoro)

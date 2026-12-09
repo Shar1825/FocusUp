@@ -36,6 +36,10 @@ fun Application.configureCORS() {
 
         allowHeader(HttpHeaders.Authorization)
         allowHeader(HttpHeaders.ContentType)
+        allowHeader("plataforma")
+        allowHeader("X-Plataforma")
+        allowHeader("x-plataforma")
+        allowHeader("Plataforma")
 
         allowCredentials = true
         allowNonSimpleContentTypes = true

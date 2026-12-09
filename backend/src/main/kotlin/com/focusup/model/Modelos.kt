@@ -11,6 +11,7 @@ enum class Rol {
     ESTUDIANTE;
 
     fun esAdmin(): Boolean = this == ADMINISTRADOR || this == ADMIN
+    fun permiteAccesoWeb(): Boolean = this != ESTUDIANTE
 }
 
 /** Objeto Usuario completo (almacenado en DB/JSON). Contraseña en hash/protegida. */
@@ -71,12 +72,13 @@ data class StudentProfile(
     val actividadesCompletadas: Int = 0
 )
 
-/** Petición de inicio de sesión. Soporta tanto "correo" como "email". */
+/** Petición de inicio de sesión. Soporta tanto "correo" como "email", y origen de plataforma. */
 @Serializable
 data class LoginRequest(
     val correo: String = "",
     val password: String = "",
-    val email: String? = null
+    val email: String? = null,
+    val plataforma: String? = null
 ) {
     val correoEfectivo: String get() = email?.takeIf { it.isNotBlank() } ?: correo
 }

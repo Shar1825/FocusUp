@@ -35,6 +35,7 @@ data class StudyUiState(
     val objetivo: String = "",
     val duracionMinutos: Int = 25,
     val segundosRestantes: Int = 25 * 60,
+    val esDemo: Boolean = false,
     val estadoSesion: EstadoSesionEstudio = EstadoSesionEstudio.CONFIGURACION,
     val sesionIdActual: Int? = null,
     val evidenciaIdActual: Int? = null,
@@ -71,6 +72,7 @@ class StudyViewModel(
                 it.copy(
                     duracionMinutos = minutos,
                     segundosRestantes = minutos * 60,
+                    esDemo = false,
                     error = if (minutos > 0 && it.error?.contains("duración", ignoreCase = true) == true) null else it.error
                 )
             }
@@ -130,6 +132,7 @@ class StudyViewModel(
                 sesionIdActual = localSesionId,
                 estadoSesion = EstadoSesionEstudio.EN_CURSO,
                 segundosRestantes = actual.duracionMinutos * 60,
+                esDemo = false,
                 cargando = false,
                 error = null,
                 mensaje = "¡Sesión de estudio iniciada! Tiempo de concentración activo."
@@ -153,7 +156,7 @@ class StudyViewModel(
         iniciarTimerLoop()
 
         viewModelScope.launch {
-            val req = SesionRequest(estudianteId, actual.objetivo.trim(), actual.duracionMinutos)
+            val req = SesionRequest(estudianteId, actual.objetivo.trim(), actual.duracionMinutos, esDemo = false)
             estudioService.crearSesion(req).onSuccess { res ->
                 _uiState.update { it.copy(sesionIdActual = res.id) }
                 StudyRepository.guardarSesionEstudiante(
@@ -163,6 +166,73 @@ class StudyViewModel(
                         evidenciaId = null,
                         objetivo = actual.objetivo.trim(),
                         duracionMinutos = actual.duracionMinutos,
+                        segundosRestantes = _uiState.value.segundosRestantes,
+                        estadoSesion = _uiState.value.estadoSesion,
+                        ultimaImagenBytes = _uiState.value.ultimaImagenBytes,
+                        comentarioDocente = null
+                    )
+                )
+            }
+        }
+    }
+
+    /**
+     * Inicia una sesión de demostración de 30 segundos (esDemo = true).
+     * El flujo posterior es idéntico a una sesión normal: solicita evidencia fotográfica,
+     * se envía al servidor Ktor y el docente la valida.
+     */
+    fun iniciarSesionDemo(estudianteId: Int) {
+        val actual = _uiState.value
+        if (actual.estadoSesion != EstadoSesionEstudio.CONFIGURACION) {
+            _uiState.update { it.copy(error = "Ya existe una sesión activa.") }
+            return
+        }
+
+        val localSesionId = (100..999).random()
+        val objEfectivo = if (actual.objetivo.isNotBlank()) "${actual.objetivo.trim()} [DEMO 30s]" else "Demostración de Estudio (30s)"
+
+        _uiState.update {
+            it.copy(
+                estudianteId = estudianteId,
+                sesionIdActual = localSesionId,
+                objetivo = objEfectivo,
+                duracionMinutos = 0,
+                segundosRestantes = 30,
+                esDemo = true,
+                estadoSesion = EstadoSesionEstudio.EN_CURSO,
+                cargando = false,
+                error = null,
+                mensaje = "⚡ Modo Demo Iniciado (30 segundos). ¡El flujo de prueba está en marcha!"
+            )
+        }
+
+        StudyRepository.guardarSesionEstudiante(
+            EstadoSesionGuardada(
+                estudianteId = estudianteId,
+                sesionId = localSesionId,
+                evidenciaId = null,
+                objetivo = objEfectivo,
+                duracionMinutos = 0,
+                segundosRestantes = 30,
+                estadoSesion = EstadoSesionEstudio.EN_CURSO,
+                ultimaImagenBytes = null,
+                comentarioDocente = null
+            )
+        )
+
+        iniciarTimerLoop()
+
+        viewModelScope.launch {
+            val req = SesionRequest(estudianteId = estudianteId, objetivo = objEfectivo, duracionMin = 0, esDemo = true)
+            estudioService.crearSesion(req).onSuccess { res ->
+                _uiState.update { it.copy(sesionIdActual = res.id) }
+                StudyRepository.guardarSesionEstudiante(
+                    EstadoSesionGuardada(
+                        estudianteId = estudianteId,
+                        sesionId = res.id,
+                        evidenciaId = null,
+                        objetivo = objEfectivo,
+                        duracionMinutos = 0,
                         segundosRestantes = _uiState.value.segundosRestantes,
                         estadoSesion = _uiState.value.estadoSesion,
                         ultimaImagenBytes = _uiState.value.ultimaImagenBytes,
@@ -242,6 +312,7 @@ class StudyViewModel(
             it.copy(
                 estadoSesion = EstadoSesionEstudio.CONFIGURACION,
                 segundosRestantes = it.duracionMinutos * 60,
+                esDemo = false,
                 sesionIdActual = null,
                 evidenciaIdActual = null,
                 comentarioDocente = null,
@@ -415,7 +486,7 @@ class StudyViewModel(
     // Funcionalidades para Docente (Validación y listado de evidencias)
     // =========================================================================
 
-    fun cargarEvidenciasPendientesDocente() {
+    fun cargarEvidenciasPendientesDocente(docenteId: Int? = null) {
         _uiState.update { it.copy(cargando = true) }
 
         // 1. Obtener pendientes en repositorio local como respaldo rápido
@@ -440,7 +511,7 @@ class StudyViewModel(
 
         // 2. Traer directamente de la base de datos MySQL en Railway a través de Ktor
         viewModelScope.launch {
-            estudioService.getEvidenciasPendientes()
+            estudioService.getEvidenciasPendientes(docenteId)
                 .onSuccess { red ->
                     // Filtrar las evidencias que están en PENDIENTE en el backend
                     val soloPendientesRed = red.filter {

@@ -89,7 +89,7 @@ fun StudyScreen(
 
     LaunchedEffect(usuario.id, usuario.rol) {
         if (usuario.rol == Rol.DOCENTE || usuario.rol == Rol.ADMINISTRADOR) {
-            viewModel.cargarEvidenciasPendientesDocente()
+            viewModel.cargarEvidenciasPendientesDocente(if (usuario.rol == Rol.DOCENTE) usuario.id else null)
         } else {
             viewModel.restaurarSesionEstudiante(usuario.id)
         }
@@ -133,7 +133,7 @@ fun StudyScreen(
                     border = when (state.estadoSesion) {
                         EstadoSesionEstudio.APROBADA -> BorderStroke(1.5.dp, FocusUpColors.VerdeExito)
                         EstadoSesionEstudio.RECHAZADA -> BorderStroke(1.5.dp, FocusUpColors.Error)
-                        EstadoSesionEstudio.EN_CURSO -> BordeTarjetaNeon
+                        EstadoSesionEstudio.EN_CURSO -> if (state.esDemo) BorderStroke(1.5.dp, FocusUpColors.Ambar) else BordeTarjetaNeon
                         EstadoSesionEstudio.PENDIENTE_VALIDACION -> BorderStroke(1.5.dp, FocusUpColors.AzulCyan)
                         else -> BordeTarjeta
                     }
@@ -144,11 +144,11 @@ fun StudyScreen(
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        EstadoBadge(estado = state.estadoSesion)
+                        EstadoBadge(estado = state.estadoSesion, esDemo = state.esDemo)
 
                         Spacer(modifier = Modifier.height(18.dp))
 
-                        val totalSegundos = (state.duracionMinutos * 60).coerceAtLeast(1)
+                        val totalSegundos = if (state.esDemo) 30 else (state.duracionMinutos * 60).coerceAtLeast(1)
                         val progreso = (state.segundosRestantes.toFloat() / totalSegundos.toFloat()).coerceIn(0f, 1f)
 
                         Box(
@@ -161,10 +161,11 @@ fun StudyScreen(
                                     style = Stroke(width = 14.dp.toPx())
                                 )
                                 drawArc(
-                                    color = when (state.estadoSesion) {
-                                        EstadoSesionEstudio.APROBADA -> FocusUpColors.VerdeExito
-                                        EstadoSesionEstudio.RECHAZADA -> FocusUpColors.Error
-                                        EstadoSesionEstudio.PENDIENTE_VALIDACION -> FocusUpColors.AzulCyan
+                                    color = when {
+                                        state.estadoSesion == EstadoSesionEstudio.APROBADA -> FocusUpColors.VerdeExito
+                                        state.estadoSesion == EstadoSesionEstudio.RECHAZADA -> FocusUpColors.Error
+                                        state.estadoSesion == EstadoSesionEstudio.PENDIENTE_VALIDACION -> FocusUpColors.AzulCyan
+                                        state.esDemo -> FocusUpColors.Ambar
                                         else -> FocusUpColors.AzulElectrico
                                     },
                                     startAngle = -90f,
@@ -189,7 +190,7 @@ fun StudyScreen(
                                 Text(
                                     text = when (state.estadoSesion) {
                                         EstadoSesionEstudio.CONFIGURACION -> "POR INICIAR"
-                                        EstadoSesionEstudio.EN_CURSO -> "EN CURSO"
+                                        EstadoSesionEstudio.EN_CURSO -> if (state.esDemo) "DEMO (30 s)" else "EN CURSO"
                                         EstadoSesionEstudio.PAUSADO -> "PAUSADO"
                                         EstadoSesionEstudio.ESPERANDO_FOTO -> "ENVIAR EVIDENCIA"
                                         EstadoSesionEstudio.SUBIENDO_EVIDENCIA -> "SUBIENDO..."
@@ -198,9 +199,10 @@ fun StudyScreen(
                                         EstadoSesionEstudio.RECHAZADA -> "RECHAZADA"
                                     },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = when (state.estadoSesion) {
-                                        EstadoSesionEstudio.APROBADA -> FocusUpColors.VerdeExito
-                                        EstadoSesionEstudio.RECHAZADA -> FocusUpColors.Error
+                                    color = when {
+                                        state.estadoSesion == EstadoSesionEstudio.APROBADA -> FocusUpColors.VerdeExito
+                                        state.estadoSesion == EstadoSesionEstudio.RECHAZADA -> FocusUpColors.Error
+                                        state.esDemo -> FocusUpColors.Ambar
                                         else -> FocusUpColors.AzulElectrico
                                     },
                                     fontWeight = FontWeight.Bold
@@ -270,7 +272,7 @@ fun StudyScreen(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(24.dp))
+                                Spacer(modifier = Modifier.height(20.dp))
 
                                 Button(
                                     onClick = { viewModel.iniciarSesionPomodoro(usuario.id) },
@@ -287,6 +289,28 @@ fun StudyScreen(
                                         Text("🚀 Iniciar Sesión de Estudio", color = FocusUpColors.Fondo, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                     }
                                 }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                OutlinedButton(
+                                    onClick = { viewModel.iniciarSesionDemo(usuario.id) },
+                                    enabled = !state.cargando,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.5.dp, FocusUpColors.Ambar),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = FocusUpColors.Ambar
+                                    )
+                                ) {
+                                    Text(
+                                        text = "⚡ Modo demo (30 s)",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = FocusUpColors.Ambar
+                                    )
+                                }
                             }
 
                             EstadoSesionEstudio.EN_CURSO, EstadoSesionEstudio.PAUSADO -> {
@@ -298,9 +322,9 @@ fun StudyScreen(
                                 )
                                 state.sesionIdActual?.let {
                                     Text(
-                                        text = "Sesión Activa #$it en Servidor",
+                                        text = if (state.esDemo) "Sesión DEMO #$it en Servidor" else "Sesión Activa #$it en Servidor",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = FocusUpColors.AzulCyan
+                                        color = if (state.esDemo) FocusUpColors.Ambar else FocusUpColors.AzulCyan
                                     )
                                 }
 
@@ -838,16 +862,18 @@ private fun ItemEvidenciaDocente(
 }
 
 @Composable
-private fun EstadoBadge(estado: EstadoSesionEstudio) {
-    val (colorBadge, textoBadge) = when (estado) {
-        EstadoSesionEstudio.CONFIGURACION -> FocusUpColors.TextoSecundario to "🎯 LISTO PARA COMENZAR"
-        EstadoSesionEstudio.EN_CURSO -> FocusUpColors.AzulElectrico to "⚡ EN CONCENTRACIÓN"
-        EstadoSesionEstudio.PAUSADO -> FocusUpColors.Ambar to "⏸ TEMPORIZADOR PAUSADO"
-        EstadoSesionEstudio.ESPERANDO_FOTO -> FocusUpColors.Ambar to "📸 ESPERANDO EVIDENCIA"
-        EstadoSesionEstudio.SUBIENDO_EVIDENCIA -> FocusUpColors.AzulElectrico to "📤 ENVIANDO FOTO..."
-        EstadoSesionEstudio.PENDIENTE_VALIDACION -> FocusUpColors.AzulCyan to "⏳ EN REVISIÓN POR DOCENTE"
-        EstadoSesionEstudio.APROBADA -> FocusUpColors.VerdeExito to "🎉 SESIÓN APROBADA Y LIBERADA"
-        EstadoSesionEstudio.RECHAZADA -> FocusUpColors.Error to "⚠️ EVIDENCIA RECHAZADA"
+private fun EstadoBadge(estado: EstadoSesionEstudio, esDemo: Boolean = false) {
+    val (colorBadge, textoBadge) = when {
+        esDemo && estado == EstadoSesionEstudio.EN_CURSO -> FocusUpColors.Ambar to "⚡ MODO DEMO ACTIVO (30 s)"
+        estado == EstadoSesionEstudio.CONFIGURACION -> FocusUpColors.TextoSecundario to "🎯 LISTO PARA COMENZAR"
+        estado == EstadoSesionEstudio.EN_CURSO -> FocusUpColors.AzulElectrico to "⚡ EN CONCENTRACIÓN"
+        estado == EstadoSesionEstudio.PAUSADO -> FocusUpColors.Ambar to "⏸ TEMPORIZADOR PAUSADO"
+        estado == EstadoSesionEstudio.ESPERANDO_FOTO -> FocusUpColors.Ambar to "📸 ESPERANDO EVIDENCIA"
+        estado == EstadoSesionEstudio.SUBIENDO_EVIDENCIA -> FocusUpColors.AzulElectrico to "📤 ENVIANDO FOTO..."
+        estado == EstadoSesionEstudio.PENDIENTE_VALIDACION -> FocusUpColors.AzulCyan to "⏳ EN REVISIÓN POR DOCENTE"
+        estado == EstadoSesionEstudio.APROBADA -> FocusUpColors.VerdeExito to "🎉 SESIÓN APROBADA Y LIBERADA"
+        estado == EstadoSesionEstudio.RECHAZADA -> FocusUpColors.Error to "⚠️ EVIDENCIA RECHAZADA"
+        else -> FocusUpColors.TextoSecundario to "ESTADO DESCONOCIDO"
     }
 
     Surface(

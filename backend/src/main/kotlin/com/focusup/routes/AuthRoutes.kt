@@ -38,17 +38,29 @@ fun Route.authRoutes() {
                 val result = AuthService.login(req)
                 if (result != null) {
                     val (authSuccess, legacyResponse) = result
-                    val combined = CombinedLoginResponse(
-                        success = true,
-                        message = "Inicio de sesión correcto",
-                        id = legacyResponse.id,
-                        nombre = legacyResponse.nombre,
-                        correo = legacyResponse.correo,
-                        rol = legacyResponse.rol,
-                        user = authSuccess.user,
-                        token = authSuccess.token
-                    )
-                    call.respond(HttpStatusCode.OK, combined)
+
+                    val plataforma = call.request.headers["plataforma"]
+                        ?: call.request.headers["X-Plataforma"]
+                        ?: req.plataforma
+
+                    if (plataforma?.equals("web", ignoreCase = true) == true && legacyResponse.rol == Rol.ESTUDIANTE) {
+                        call.respond(
+                            HttpStatusCode.Forbidden,
+                            ErrorResponse("Los estudiantes deben usar la app móvil")
+                        )
+                    } else {
+                        val combined = CombinedLoginResponse(
+                            success = true,
+                            message = "Inicio de sesión correcto",
+                            id = legacyResponse.id,
+                            nombre = legacyResponse.nombre,
+                            correo = legacyResponse.correo,
+                            rol = legacyResponse.rol,
+                            user = authSuccess.user,
+                            token = authSuccess.token
+                        )
+                        call.respond(HttpStatusCode.OK, combined)
+                    }
                 } else {
                     call.respond(
                         HttpStatusCode.Unauthorized,
