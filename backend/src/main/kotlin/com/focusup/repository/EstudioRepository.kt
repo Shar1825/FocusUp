@@ -333,4 +333,33 @@ object EstudioRepository {
             }
         }
     }
+
+    /** Obtiene el ID del estudiante asociado a una sesión de estudio. */
+    fun obtenerEstudianteIdDeSesion(sesionId: Int): Int? {
+        val ds = ds()
+        if (ds == null) return sesionesMap[sesionId]?.estudianteId
+        return ds.connection.use { c ->
+            c.prepareStatement("SELECT estudiante_id FROM sesiones WHERE id = ?").use { ps ->
+                ps.setInt(1, sesionId)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else null }
+            }
+        }
+    }
+
+    /** Obtiene el ID del estudiante propietario de una evidencia a través de su sesión. */
+    fun obtenerEstudianteIdDeEvidencia(evidenciaId: Int): Int? {
+        val ds = ds()
+        if (ds == null) {
+            val e = evidenciasMap[evidenciaId] ?: return null
+            return sesionesMap[e.sesionId]?.estudianteId
+        }
+        return ds.connection.use { c ->
+            c.prepareStatement(
+                "SELECT s.estudiante_id FROM evidencias e JOIN sesiones s ON s.id = e.sesion_id WHERE e.id = ?"
+            ).use { ps ->
+                ps.setInt(1, evidenciaId)
+                ps.executeQuery().use { rs -> if (rs.next()) rs.getInt(1) else null }
+            }
+        }
+    }
 }

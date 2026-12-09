@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "385158826240",
+    "project_id": "focusup-7fd7d",
+    "storage_bucket": "focusup-7fd7d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:385158826240:android:b75ef44f0452d190250be5",
+        "android_client_info": {
+          "package_name": "com.example.focusup"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDdCYHfZBMW8xKhscrF2aCDFImcaZHUDQo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

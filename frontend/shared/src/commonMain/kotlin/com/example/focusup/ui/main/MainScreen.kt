@@ -25,9 +25,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.focusup.model.AdminStatistics
@@ -42,9 +45,11 @@ import com.example.focusup.ui.tareas.TasksScreen
 import com.example.focusup.ui.theme.BordeTarjeta
 import com.example.focusup.ui.theme.BordeTarjetaNeon
 import com.example.focusup.ui.theme.FocusUpColors
+import com.example.focusup.ui.theme.LocalWindowSizeInfo
+import com.example.focusup.ui.theme.ResponsiveLayout
 import kotlinx.coroutines.launch
 
-/** Tabs de navegación inferior */
+/** Tabs de navegación inferior y lateral */
 enum class MainTab {
     INICIO,
     ESTUDIO,
@@ -112,96 +117,133 @@ fun MainScreen(
         dashboardViewModel.cargarDatos(usuario.rol)
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        FocusUpColors.FondoOscuro,
-                        FocusUpColors.Fondo,
-                        Color(0xFF080D18)
-                    )
-                )
-            )
-    ) {
-        Column(
+    ResponsiveLayout { windowInfo ->
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 720.dp)
-                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            FocusUpColors.FondoOscuro,
+                            FocusUpColors.Fondo,
+                            Color(0xFF080D18)
+                        )
+                    )
+                )
         ) {
-            HeaderFuturista(usuario = usuario)
+            if (windowInfo.esCompacto) {
+                // Layout Móvil / Compacto: Navegación Inferior
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = 720.dp)
+                        .align(Alignment.TopCenter)
+                ) {
+                    HeaderFuturista(usuario = usuario)
 
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                Crossfade(targetState = tabActual, label = "cambio_tab") { tab ->
-                    when (tab) {
-                        MainTab.INICIO -> DashboardTabContent(
-                            usuario = usuario,
-                            state = dashboardState,
-                            onReintentar = { dashboardViewModel.cargarDatos(usuario.rol) },
-                            onIniciarEstudio = { tabActual = MainTab.ESTUDIO },
-                            onNuevaTarea = {
-                                if (usuario.rol == Rol.DOCENTE) {
-                                    mostrarDialogoNuevaTarea = true
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    ) {
+                        Crossfade(targetState = tabActual, label = "cambio_tab") { tab ->
+                            when (tab) {
+                                MainTab.INICIO -> DashboardTabContent(
+                                    usuario = usuario,
+                                    state = dashboardState,
+                                    onReintentar = { dashboardViewModel.cargarDatos(usuario.rol) },
+                                    onIniciarEstudio = { tabActual = MainTab.ESTUDIO },
+                                    onNuevaTarea = { if (usuario.rol == Rol.DOCENTE) mostrarDialogoNuevaTarea = true },
+                                    onVerEstadisticas = { tabActual = MainTab.PERFIL },
+                                    onSubirEvidencia = { tabActual = MainTab.ESTUDIO },
+                                    onGestionUsuarios = { tabActual = MainTab.USUARIOS }
+                                )
+                                MainTab.ESTUDIO -> StudyScreen(usuario = usuario, viewModel = studyViewModel)
+                                MainTab.TAREAS -> TasksScreen(usuario = usuario)
+                                MainTab.USUARIOS -> AdminUsersScreen(adminActual = usuario)
+                                MainTab.PERFIL -> ModuloPerfilContent(usuario = usuario, onCerrarSesion = onCerrarSesion)
+                            }
+                        }
+                    }
+
+                    NavegacionInferiorFuturista(
+                        usuario = usuario,
+                        tabSeleccionado = tabActual,
+                        onTabSeleccionado = { tabActual = it }
+                    )
+                }
+            } else {
+                // Layout Escritorio / Web (Medio y Expandido): Barra Lateral + Contenido centrado max 1100dp
+                Row(modifier = Modifier.fillMaxSize()) {
+                    NavegacionLateralFuturista(
+                        usuario = usuario,
+                        tabSeleccionado = tabActual,
+                        onTabSeleccionado = { tabActual = it },
+                        onCerrarSesion = onCerrarSesion
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .widthIn(max = 1100.dp)
+                                .align(Alignment.TopCenter)
+                        ) {
+                            HeaderFuturista(usuario = usuario)
+
+                            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                                Crossfade(targetState = tabActual, label = "cambio_tab_desktop") { tab ->
+                                    when (tab) {
+                                        MainTab.INICIO -> DashboardTabContent(
+                                            usuario = usuario,
+                                            state = dashboardState,
+                                            onReintentar = { dashboardViewModel.cargarDatos(usuario.rol) },
+                                            onIniciarEstudio = { tabActual = MainTab.ESTUDIO },
+                                            onNuevaTarea = { if (usuario.rol == Rol.DOCENTE) mostrarDialogoNuevaTarea = true },
+                                            onVerEstadisticas = { tabActual = MainTab.PERFIL },
+                                            onSubirEvidencia = { tabActual = MainTab.ESTUDIO },
+                                            onGestionUsuarios = { tabActual = MainTab.USUARIOS }
+                                        )
+                                        MainTab.ESTUDIO -> StudyScreen(usuario = usuario, viewModel = studyViewModel)
+                                        MainTab.TAREAS -> TasksScreen(usuario = usuario)
+                                        MainTab.USUARIOS -> AdminUsersScreen(adminActual = usuario)
+                                        MainTab.PERFIL -> ModuloPerfilContent(usuario = usuario, onCerrarSesion = onCerrarSesion)
+                                    }
                                 }
-                            },
-                            onVerEstadisticas = { tabActual = MainTab.PERFIL },
-                            onSubirEvidencia = { tabActual = MainTab.ESTUDIO },
-                            onGestionUsuarios = { tabActual = MainTab.USUARIOS }
-                        )
-
-                        MainTab.ESTUDIO -> StudyScreen(
-                            usuario = usuario,
-                            viewModel = studyViewModel
-                        )
-
-                        MainTab.TAREAS -> TasksScreen(usuario = usuario)
-
-                        MainTab.USUARIOS -> AdminUsersScreen(adminActual = usuario)
-
-                        MainTab.PERFIL -> ModuloPerfilContent(
-                            usuario = usuario,
-                            onCerrarSesion = onCerrarSesion
-                        )
+                            }
+                        }
                     }
                 }
             }
 
-            NavegacionInferiorFuturista(
-                usuario = usuario,
-                tabSeleccionado = tabActual,
-                onTabSeleccionado = { tabActual = it }
-            )
-        }
-
-        mensajeSnack?.let { msg ->
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 80.dp, start = 20.dp, end = 20.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = FocusUpColors.TarjetaElevada,
-                border = BordeTarjetaNeon
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            mensajeSnack?.let { msg ->
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 80.dp, start = 20.dp, end = 20.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = FocusUpColors.TarjetaElevada,
+                    border = BordeTarjetaNeon
                 ) {
-                    Text("💡 ", fontSize = 16.sp)
-                    Text(
-                        text = msg,
-                        color = FocusUpColors.Texto,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    TextButton(onClick = { mensajeSnack = null }) {
-                        Text("OK", color = FocusUpColors.AzulElectrico)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("💡 ", fontSize = 16.sp)
+                        Text(
+                            text = msg,
+                            color = FocusUpColors.Texto,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        TextButton(onClick = { mensajeSnack = null }) {
+                            Text("OK", color = FocusUpColors.AzulElectrico)
+                        }
                     }
                 }
             }
@@ -463,6 +505,8 @@ private fun DashboardTabContent(
         return
     }
 
+    val windowInfo = LocalWindowSizeInfo.current
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -533,59 +577,102 @@ private fun DashboardTabContent(
 
         when (usuario.rol) {
             Rol.ESTUDIANTE -> {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AccesoRapidoCard(
-                        titulo = "Estudiar",
-                        icono = "🚀",
-                        subtitulo = "Iniciar Pomodoro",
-                        gradient = Brush.horizontalGradient(listOf(FocusUpColors.AzulElectrico, FocusUpColors.AzulNeon)),
-                        modifier = Modifier.weight(1f),
-                        onClick = onIniciarEstudio
-                    )
+                if (windowInfo.esCompacto) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AccesoRapidoCard(
+                            titulo = "Estudiar",
+                            icono = "🚀",
+                            subtitulo = "Iniciar Pomodoro",
+                            gradient = Brush.horizontalGradient(listOf(FocusUpColors.AzulElectrico, FocusUpColors.AzulNeon)),
+                            modifier = Modifier.weight(1f),
+                            onClick = onIniciarEstudio
+                        )
 
-                    AccesoRapidoCard(
-                        titulo = "Mis Tareas",
-                        icono = "📋",
-                        subtitulo = "Ver pendientes",
-                        gradient = Brush.horizontalGradient(listOf(FocusUpColors.PurpuraNeon, FocusUpColors.RosaNeon)),
-                        modifier = Modifier.weight(1f),
-                        onClick = onNuevaTarea
-                    )
-                }
+                        AccesoRapidoCard(
+                            titulo = "Mis Tareas",
+                            icono = "📋",
+                            subtitulo = "Ver pendientes",
+                            gradient = Brush.horizontalGradient(listOf(FocusUpColors.PurpuraNeon, FocusUpColors.RosaNeon)),
+                            modifier = Modifier.weight(1f),
+                            onClick = onNuevaTarea
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    AccesoRapidoCard(
-                        titulo = "Mi Perfil",
-                        icono = "📊",
-                        subtitulo = "Ver progreso",
-                        gradient = Brush.horizontalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))),
-                        modifier = Modifier.weight(1f),
-                        onClick = onVerEstadisticas
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        AccesoRapidoCard(
+                            titulo = "Mi Perfil",
+                            icono = "📊",
+                            subtitulo = "Ver progreso",
+                            gradient = Brush.horizontalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))),
+                            modifier = Modifier.weight(1f),
+                            onClick = onVerEstadisticas
+                        )
 
-                    AccesoRapidoCard(
-                        titulo = "Evidencia",
-                        icono = "📷",
-                        subtitulo = "Subir foto",
-                        gradient = Brush.horizontalGradient(listOf(FocusUpColors.Ambar, FocusUpColors.Naranja)),
-                        modifier = Modifier.weight(1f),
-                        onClick = onSubirEvidencia
-                    )
+                        AccesoRapidoCard(
+                            titulo = "Evidencia",
+                            icono = "📷",
+                            subtitulo = "Subir foto",
+                            gradient = Brush.horizontalGradient(listOf(FocusUpColors.Ambar, FocusUpColors.Naranja)),
+                            modifier = Modifier.weight(1f),
+                            onClick = onSubirEvidencia
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        AccesoRapidoCard(
+                            titulo = "Estudiar",
+                            icono = "🚀",
+                            subtitulo = "Iniciar Pomodoro",
+                            gradient = Brush.horizontalGradient(listOf(FocusUpColors.AzulElectrico, FocusUpColors.AzulNeon)),
+                            modifier = Modifier.weight(1f),
+                            onClick = onIniciarEstudio
+                        )
+
+                        AccesoRapidoCard(
+                            titulo = "Mis Tareas",
+                            icono = "📋",
+                            subtitulo = "Ver pendientes",
+                            gradient = Brush.horizontalGradient(listOf(FocusUpColors.PurpuraNeon, FocusUpColors.RosaNeon)),
+                            modifier = Modifier.weight(1f),
+                            onClick = onNuevaTarea
+                        )
+
+                        AccesoRapidoCard(
+                            titulo = "Mi Perfil",
+                            icono = "📊",
+                            subtitulo = "Ver progreso",
+                            gradient = Brush.horizontalGradient(listOf(Color(0xFF3B82F6), Color(0xFF1D4ED8))),
+                            modifier = Modifier.weight(1f),
+                            onClick = onVerEstadisticas
+                        )
+
+                        AccesoRapidoCard(
+                            titulo = "Evidencia",
+                            icono = "📷",
+                            subtitulo = "Subir foto",
+                            gradient = Brush.horizontalGradient(listOf(FocusUpColors.Ambar, FocusUpColors.Naranja)),
+                            modifier = Modifier.weight(1f),
+                            onClick = onSubirEvidencia
+                        )
+                    }
                 }
             }
 
             Rol.DOCENTE -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AccesoRapidoCard(
                         titulo = "Validar",
@@ -610,7 +697,7 @@ private fun DashboardTabContent(
             Rol.ADMINISTRADOR, Rol.ADMIN -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     AccesoRapidoCard(
                         titulo = "Usuarios",
@@ -688,6 +775,8 @@ private fun GridProductividadReal(
     usuario: LoginResponse,
     state: DashboardUiState
 ) {
+    val windowInfo = LocalWindowSizeInfo.current
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         when (usuario.rol) {
             Rol.ESTUDIANTE -> {
@@ -698,50 +787,93 @@ private fun GridProductividadReal(
                 val pend = prog?.actividadesPendientes ?: 0
                 val comp = prog?.actividadesCompletadas ?: 0
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricaCard(
-                        titulo = "Minutos Estudio",
-                        valor = "$minHoy min",
-                        subtitulo = "Sesiones del día",
-                        icono = "⏱️",
-                        color = FocusUpColors.AzulElectrico,
-                        modifier = Modifier.weight(1f)
-                    )
+                if (windowInfo.esCompacto) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MetricaCard(
+                            titulo = "Minutos Estudio",
+                            valor = "$minHoy min",
+                            subtitulo = "Sesiones del día",
+                            icono = "⏱️",
+                            color = FocusUpColors.AzulElectrico,
+                            modifier = Modifier.weight(1f)
+                        )
 
-                    MetricaCard(
-                        titulo = "Promedio General",
-                        valor = "$promedio",
-                        subtitulo = "Calificaciones",
-                        icono = "🎯",
-                        color = FocusUpColors.VerdeExito,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+                        MetricaCard(
+                            titulo = "Promedio General",
+                            valor = "$promedio",
+                            subtitulo = "Calificaciones",
+                            icono = "🎯",
+                            color = FocusUpColors.VerdeExito,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MetricaCard(
-                        titulo = "Racha Validad",
-                        valor = "$racha Días",
-                        subtitulo = "Días seguidos",
-                        icono = "⚡",
-                        color = FocusUpColors.Ambar,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MetricaCard(
+                            titulo = "Racha Validad",
+                            valor = "$racha Días",
+                            subtitulo = "Días seguidos",
+                            icono = "⚡",
+                            color = FocusUpColors.Ambar,
+                            modifier = Modifier.weight(1f)
+                        )
 
-                    MetricaCard(
-                        titulo = "Tareas Pendientes",
-                        valor = "$pend",
-                        subtitulo = "$comp completadas",
-                        icono = "✅",
-                        color = FocusUpColors.PurpuraNeon,
-                        modifier = Modifier.weight(1f)
-                    )
+                        MetricaCard(
+                            titulo = "Tareas Pendientes",
+                            valor = "$pend",
+                            subtitulo = "$comp completadas",
+                            icono = "✅",
+                            color = FocusUpColors.PurpuraNeon,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MetricaCard(
+                            titulo = "Minutos Estudio",
+                            valor = "$minHoy min",
+                            subtitulo = "Sesiones del día",
+                            icono = "⏱️",
+                            color = FocusUpColors.AzulElectrico,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        MetricaCard(
+                            titulo = "Promedio General",
+                            valor = "$promedio",
+                            subtitulo = "Calificaciones",
+                            icono = "🎯",
+                            color = FocusUpColors.VerdeExito,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        MetricaCard(
+                            titulo = "Racha Validad",
+                            valor = "$racha Días",
+                            subtitulo = "Días seguidos",
+                            icono = "⚡",
+                            color = FocusUpColors.Ambar,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        MetricaCard(
+                            titulo = "Tareas Pendientes",
+                            valor = "$pend",
+                            subtitulo = "$comp completadas",
+                            icono = "✅",
+                            color = FocusUpColors.PurpuraNeon,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 
@@ -752,7 +884,7 @@ private fun GridProductividadReal(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     MetricaCard(
                         titulo = "Grupos Asignados",
@@ -782,7 +914,7 @@ private fun GridProductividadReal(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     MetricaCard(
                         titulo = "Usuarios Activos",
@@ -854,7 +986,9 @@ private fun AccesoRapidoCard(
     onClick: () -> Unit
 ) {
     Card(
-        modifier = modifier.clickable { onClick() },
+        modifier = modifier
+            .defaultMinSize(minHeight = 56.dp)
+            .clickable { onClick() },
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = FocusUpColors.TarjetaElevada),
         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
@@ -961,7 +1095,7 @@ private fun ModuloPerfilContent(
     val adminService = remember { AdminService() }
 
     fun cargarEstadisticasAdmin() {
-        if (usuario.rol == Rol.ADMINISTRADOR) {
+        if (usuario.rol == Rol.ADMINISTRADOR || usuario.rol == Rol.ADMIN) {
             cargandoStats = true
             errorStats = null
             scope.launch {
@@ -1044,7 +1178,7 @@ private fun ModuloPerfilContent(
 
         Spacer(modifier = Modifier.height(24.dp))
 
-        if (usuario.rol == Rol.ADMINISTRADOR) {
+        if (usuario.rol == Rol.ADMINISTRADOR || usuario.rol == Rol.ADMIN) {
             if (cargandoStats) {
                 Box(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -1139,6 +1273,138 @@ private fun ModuloPerfilContent(
 }
 
 @Composable
+private fun NavegacionLateralFuturista(
+    usuario: LoginResponse,
+    tabSeleccionado: MainTab,
+    onTabSeleccionado: (MainTab) -> Unit,
+    onCerrarSesion: (() -> Unit)? = null
+) {
+    val tabs = remember(usuario.rol) { tabsParaRol(usuario.rol) }
+
+    Surface(
+        color = FocusUpColors.TarjetaElevada,
+        tonalElevation = 8.dp,
+        border = BorderStroke(1.dp, FocusUpColors.Borde),
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(240.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(
+                                Brush.sweepGradient(
+                                    listOf(FocusUpColors.AzulElectrico, FocusUpColors.PurpuraNeon, FocusUpColors.AzulElectrico)
+                                )
+                            )
+                            .padding(2.dp)
+                            .clip(CircleShape)
+                            .background(FocusUpColors.FondoOscuro),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("FU", fontWeight = FontWeight.ExtraBold, fontSize = 20.sp, color = FocusUpColors.AzulElectrico)
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = buildAnnotatedString {
+                            append("Focus")
+                            withStyle(SpanStyle(color = FocusUpColors.AzulElectrico)) { append("Up") }
+                        },
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 20.sp,
+                        color = FocusUpColors.Texto
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(28.dp))
+
+                tabs.forEach { item ->
+                    val seleccionado = item.tab == tabSeleccionado
+                    val colorFondo = if (seleccionado) FocusUpColors.AzulElectrico.copy(alpha = 0.15f) else Color.Transparent
+                    val colorTexto = if (seleccionado) FocusUpColors.AzulElectrico else FocusUpColors.TextoSecundario
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onTabSeleccionado(item.tab) },
+                        color = colorFondo,
+                        border = if (seleccionado) BorderStroke(1.dp, FocusUpColors.AzulElectrico.copy(alpha = 0.4f)) else null
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(text = item.icono, fontSize = 20.sp)
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Text(
+                                text = item.titulo,
+                                fontSize = 15.sp,
+                                fontWeight = if (seleccionado) FontWeight.Bold else FontWeight.Medium,
+                                color = colorTexto
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+
+            // Información de Usuario y Botón de Salida en la barra lateral
+            Column {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = FocusUpColors.Tarjeta,
+                    border = BorderStroke(1.dp, FocusUpColors.AzulElectrico.copy(alpha = 0.2f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(FocusUpColors.AzulElectrico.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(usuario.nombre.take(1).uppercase(), color = FocusUpColors.AzulElectrico, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(usuario.nombre, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = FocusUpColors.Texto, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(usuario.rol.etiqueta(), fontSize = 11.sp, color = FocusUpColors.TextoSecundario)
+                        }
+                    }
+                }
+
+                onCerrarSesion?.let { logoutAction ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = logoutAction,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, FocusUpColors.Error.copy(alpha = 0.6f))
+                    ) {
+                        Text("Cerrar Sesión", color = FocusUpColors.Error, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun NavegacionInferiorFuturista(
     usuario: LoginResponse,
     tabSeleccionado: MainTab,
@@ -1168,6 +1434,7 @@ private fun NavegacionInferiorFuturista(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clickable { onTabSeleccionado(item.tab) }
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {

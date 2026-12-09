@@ -204,6 +204,12 @@ data class AdminStatistics(
 
 /** Sesiones de Estudio y Evidencias */
 @Serializable
+data class DeviceTokenRequest(
+    val token: String,
+    val plataforma: String = "ANDROID"
+)
+
+@Serializable
 data class SesionRequest(
     val estudianteId: Int,
     val objetivo: String,

@@ -196,6 +196,26 @@ object DatabaseInitializer {
                         logger.error("❌ Error creando tabla 'evidencias': ${e.message}", e)
                         println("❌ [FocusUp Server] Error creando tabla 'evidencias': ${e.message}")
                     }
+
+                    // 8. Tabla dispositivo_tokens
+                    try {
+                        s.execute(
+                            """
+                            CREATE TABLE IF NOT EXISTS dispositivo_tokens (
+                                id INT AUTO_INCREMENT PRIMARY KEY,
+                                usuario_id INT NOT NULL,
+                                token VARCHAR(500) NOT NULL,
+                                plataforma VARCHAR(30) NOT NULL,
+                                fecha_actualizacion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                                UNIQUE KEY unq_user_plat (usuario_id, plataforma),
+                                FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+                            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+                            """.trimIndent()
+                        )
+                    } catch (e: Exception) {
+                        logger.error("❌ Error creando tabla 'dispositivo_tokens': ${e.message}", e)
+                        println("❌ [FocusUp Server] Error creando tabla 'dispositivo_tokens': ${e.message}")
+                    }
                 }
 
                 // Sembrado de Datos Semilla Idempotentes
