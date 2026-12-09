@@ -33,6 +33,7 @@ import com.example.focusup.model.Rol
 import com.example.focusup.ui.theme.BordeTarjeta
 import com.example.focusup.ui.theme.BordeTarjetaNeon
 import com.example.focusup.ui.theme.FocusUpColors
+import com.example.focusup.ui.theme.LocalWindowSizeInfo
 
 private val JpegMuestraBytes = byteArrayOf(
     0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0x00.toByte(), 0x10.toByte(),
@@ -583,6 +584,9 @@ fun StudyScreen(
 
             // VISTA PARA DOCENTE / ADMINISTRADOR: Panel de Validación de Evidencias Fotográficas
             if (usuario.rol == Rol.DOCENTE || usuario.rol == Rol.ADMINISTRADOR) {
+                val windowInfo = LocalWindowSizeInfo.current
+                var evidenciaSeleccionadaId by remember { mutableStateOf<Int?>(null) }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -624,7 +628,8 @@ fun StudyScreen(
                             textAlign = TextAlign.Center
                         )
                     }
-                } else {
+                } else if (windowInfo.esCompacto) {
+                    // Vista Móvil: 1 Columna
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         state.evidenciasPendientes.forEach { ev ->
                             ItemEvidenciaDocente(
@@ -636,6 +641,140 @@ fun StudyScreen(
                                 },
                                 onVerFoto = { img -> fotoAmpliada = img }
                             )
+                        }
+                    }
+                } else {
+                    // Vista Pantalla Ancha / Web: 2 Columnas (Lista a la Izquierda, Detalle a la Derecha)
+                    val evidenciaActual = state.evidenciasPendientes.find { it.id == evidenciaSeleccionadaId }
+                        ?: state.evidenciasPendientes.first()
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        // Columna Izquierda: Lista de Evidencias Pendientes
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            state.evidenciasPendientes.forEach { ev ->
+                                val seleccionada = ev.id == evidenciaActual.id
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { evidenciaSeleccionadaId = ev.id },
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (seleccionada) FocusUpColors.TarjetaElevada else FocusUpColors.Tarjeta
+                                    ),
+                                    border = BorderStroke(
+                                        if (seleccionada) 2.dp else 1.dp,
+                                        if (seleccionada) FocusUpColors.AzulElectrico else FocusUpColors.AzulCyan.copy(alpha = 0.3f)
+                                    )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text("📷", fontSize = 22.sp)
+                                        Spacer(modifier = Modifier.width(12.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(ev.estudiante, fontWeight = FontWeight.Bold, color = FocusUpColors.Texto, fontSize = 14.sp)
+                                            Text(ev.objetivo, style = MaterialTheme.typography.bodySmall, color = FocusUpColors.TextoSecundario, maxLines = 1)
+                                        }
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = FocusUpColors.AzulCyan.copy(alpha = 0.15f)
+                                        ) {
+                                            Text("#${ev.id}", modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, color = FocusUpColors.AzulCyan)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Columna Derecha: Detalle y Fotografía de la Evidencia Seleccionada
+                        Card(
+                            modifier = Modifier.weight(1.2f),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor = FocusUpColors.TarjetaElevada),
+                            border = BordeTarjetaNeon
+                        ) {
+                            Column(modifier = Modifier.padding(20.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Evidencia #${evidenciaActual.id}", fontWeight = FontWeight.Bold, color = FocusUpColors.Texto, fontSize = 16.sp)
+                                    Surface(shape = RoundedCornerShape(12.dp), color = FocusUpColors.AzulCyan.copy(alpha = 0.2f)) {
+                                        Text("PENDIENTE", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = FocusUpColors.AzulCyan, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(10.dp))
+
+                                Text("Estudiante: ${evidenciaActual.estudiante}", fontWeight = FontWeight.SemiBold, color = FocusUpColors.Texto, fontSize = 14.sp)
+                                Text("Objetivo: ${evidenciaActual.objetivo}", style = MaterialTheme.typography.bodySmall, color = FocusUpColors.TextoSecundario)
+
+                                Spacer(modifier = Modifier.height(14.dp))
+
+                                val imgDetalle = remember(evidenciaActual.imagenBytes) {
+                                    evidenciaActual.imagenBytes?.let { byteArrayToImageBitmap(it) }
+                                }
+
+                                if (imgDetalle != null) {
+                                    Image(
+                                        bitmap = imgDetalle,
+                                        contentDescription = "Evidencia Fotográfica",
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(240.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable { fotoAmpliada = imgDetalle },
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(180.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(FocusUpColors.Tarjeta),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("📷 Fotografía no disponible", style = MaterialTheme.typography.bodyMedium, color = FocusUpColors.TextoSecundario)
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(20.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Button(
+                                        onClick = { viewModel.validarEvidencia(evidenciaActual.id, "APROBADA") },
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = FocusUpColors.VerdeExito),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("✓ Aprobar", color = Color.White, fontWeight = FontWeight.Bold)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            idEvidenciaAValidar = evidenciaActual.id
+                                            modalRechazoVisible = true
+                                        },
+                                        modifier = Modifier.weight(1f).height(48.dp),
+                                        border = BorderStroke(1.dp, FocusUpColors.Error),
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("✗ Rechazar...", color = FocusUpColors.Error, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -841,7 +980,7 @@ private fun ItemEvidenciaDocente(
             ) {
                 Button(
                     onClick = onAprobar,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = FocusUpColors.VerdeExito),
                     shape = RoundedCornerShape(12.dp)
                 ) {
@@ -850,7 +989,7 @@ private fun ItemEvidenciaDocente(
 
                 OutlinedButton(
                     onClick = onRechazar,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).height(48.dp),
                     border = BorderStroke(1.dp, FocusUpColors.Error),
                     shape = RoundedCornerShape(12.dp)
                 ) {
