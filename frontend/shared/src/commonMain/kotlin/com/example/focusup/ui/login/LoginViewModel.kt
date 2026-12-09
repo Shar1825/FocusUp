@@ -7,6 +7,7 @@ import com.example.focusup.data.AuthRepository
 import com.example.focusup.data.esPlataformaWeb
 import com.example.focusup.model.LoginResponse
 import com.example.focusup.model.Rol
+import com.example.focusup.network.PushTokenManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,6 +73,11 @@ class LoginViewModel(
                             }
                         } else {
                             _uiState.update { it.copy(password = "", usuario = usuario) }
+
+                            // Registrar token de dispositivo FCM tras login exitoso
+                            viewModelScope.launch {
+                                runCatching { PushTokenManager.registrarToken() }
+                            }
                         }
                     }
                     .onFailure { ex ->
@@ -89,8 +95,12 @@ class LoginViewModel(
         }
     }
 
-    /** Cierra la sesión: vuelve al estado inicial. */
+    /** Cierra la sesión: vuelve al estado inicial y elimina el token de dispositivo. */
     fun cerrarSesion() {
         _uiState.value = LoginUiState()
+        viewModelScope.launch {
+            runCatching { repository.logout() }
+            runCatching { PushTokenManager.borrarToken() }
+        }
     }
 }

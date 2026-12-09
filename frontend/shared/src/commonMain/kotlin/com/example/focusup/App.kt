@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -22,10 +23,18 @@ import com.example.focusup.ui.theme.FocusUpTheme
  * (que a su vez enruta al panel según el rol). La lógica vive en [LoginViewModel].
  */
 @Composable
-fun App() {
+fun App(
+    onLoginExitoso: (() -> Unit)? = null
+) {
     FocusUpTheme {
         val viewModel = viewModel { LoginViewModel() }
         val state by viewModel.uiState.collectAsState()
+
+        LaunchedEffect(state.usuario) {
+            if (state.usuario != null) {
+                onLoginExitoso?.invoke()
+            }
+        }
 
         Surface(
             modifier = Modifier.fillMaxSize(),
