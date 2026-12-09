@@ -72,7 +72,7 @@ private fun tabsParaRol(rol: Rol): List<TabInfo> = when (rol) {
         TabInfo(MainTab.TAREAS, "Actividades", "📋"),
         TabInfo(MainTab.PERFIL, "Perfil", "👤")
     )
-    Rol.ADMINISTRADOR -> listOf(
+    Rol.ADMINISTRADOR, Rol.ADMIN -> listOf(
         TabInfo(MainTab.INICIO, "Inicio", "🏠"),
         TabInfo(MainTab.USUARIOS, "Usuarios", "👥"),
         TabInfo(MainTab.PERFIL, "Perfil", "👤")
@@ -90,7 +90,7 @@ data class TareaUI(
 )
 
 private fun Rol.etiqueta(): String = when (this) {
-    Rol.ADMINISTRADOR -> "Administrador"
+    Rol.ADMINISTRADOR, Rol.ADMIN -> "Administrador"
     Rol.DOCENTE -> "Docente"
     Rol.ESTUDIANTE -> "Estudiante"
 }
@@ -607,7 +607,7 @@ private fun DashboardTabContent(
                 }
             }
 
-            Rol.ADMINISTRADOR -> {
+            Rol.ADMINISTRADOR, Rol.ADMIN -> {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -774,7 +774,7 @@ private fun GridProductividadReal(
                 }
             }
 
-            Rol.ADMINISTRADOR -> {
+            Rol.ADMINISTRADOR, Rol.ADMIN -> {
                 val stats = state.adminStatistics
                 val totalActivos = stats?.usuariosActivos ?: 0
                 val estCount = stats?.cantidadEstudiantes ?: 0
@@ -904,7 +904,7 @@ private data class PanelRolInfo(
 )
 
 private fun panelPara(rol: Rol): PanelRolInfo = when (rol) {
-    Rol.ADMINISTRADOR -> PanelRolInfo(
+    Rol.ADMINISTRADOR, Rol.ADMIN -> PanelRolInfo(
         titulo = "Centro de Control General (Admin)",
         descripcion = "Supervisión total de usuarios, sistema y plataforma Ktor.",
         acciones = listOf(

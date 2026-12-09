@@ -1,5 +1,6 @@
 package com.example.focusup.network
 
+import com.example.focusup.data.esPlataformaWeb
 import com.example.focusup.model.ErrorResponse
 import com.example.focusup.model.LoginRequest
 import com.example.focusup.model.LoginResponse
@@ -16,9 +17,12 @@ class AuthService {
     /** POST /api/login */
     suspend fun login(correo: String, password: String): Result<LoginResponse> {
         return try {
+            val platStr = if (esPlataformaWeb) "web" else "android"
             val response = ApiConfig.client.post("${ApiConfig.BASE_URL}/api/login") {
                 contentType(ContentType.Application.Json)
-                setBody(LoginRequest(correo, password))
+                header("plataforma", platStr)
+                header("X-Plataforma", platStr)
+                setBody(LoginRequest(correo = correo, password = password, plataforma = platStr))
             }
 
             if (response.status == HttpStatusCode.OK) {

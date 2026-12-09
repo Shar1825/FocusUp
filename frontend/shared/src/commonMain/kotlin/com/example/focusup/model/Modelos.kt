@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class Rol {
     ADMINISTRADOR,
+    ADMIN,
     DOCENTE,
     ESTUDIANTE
 }
@@ -22,7 +23,8 @@ data class ApiResponse<T>(
 @Serializable
 data class LoginRequest(
     val correo: String,
-    val password: String
+    val password: String,
+    val plataforma: String? = null
 )
 
 @Serializable
@@ -205,7 +207,8 @@ data class AdminStatistics(
 data class SesionRequest(
     val estudianteId: Int,
     val objetivo: String,
-    val duracionMin: Int
+    val duracionMin: Int,
+    val esDemo: Boolean = false
 )
 
 @Serializable

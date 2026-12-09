@@ -54,7 +54,8 @@ fun Route.estudioRoutes() {
 
     get("/api/evidencias/pendientes") {
         try {
-            call.respond(withContext(Dispatchers.IO) { EstudioRepository.pendientes() })
+            val docenteId = call.request.queryParameters["docenteId"]?.toIntOrNull()
+            call.respond(withContext(Dispatchers.IO) { EstudioRepository.pendientes(docenteId) })
         } catch (e: Exception) {
             call.respond(HttpStatusCode.InternalServerError, ErrorResponse("Error al consultar: ${e.message}"))
         }

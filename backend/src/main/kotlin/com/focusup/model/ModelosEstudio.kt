@@ -4,7 +4,7 @@ package com.focusup.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class SesionRequest(val estudianteId: Int, val objetivo: String, val duracionMin: Int)
+data class SesionRequest(val estudianteId: Int, val objetivo: String, val duracionMin: Int, val esDemo: Boolean = false)
 
 @Serializable
 data class SesionResponse(val id: Int, val estado: String)
