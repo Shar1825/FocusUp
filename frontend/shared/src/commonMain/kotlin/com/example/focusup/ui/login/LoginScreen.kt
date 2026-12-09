@@ -147,7 +147,17 @@ fun LoginScreen(
                         textAlign = TextAlign.Center
                     )
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Diego Islas Morales",
+                        fontSize = 12.sp,
+                        fontStyle = FontStyle.Italic,
+                        color = Color.Gray,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // Chips de Selección Rápida para Pruebas / Demostración
                     Row(
@@ -170,6 +180,7 @@ fun LoginScreen(
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
+
 
                     // Campo Correo
                     OutlinedTextField(
