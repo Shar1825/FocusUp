@@ -66,5 +66,6 @@ fun Application.configureRouting() {
         teacherRoutes()
         studentRoutes()
         estudioRoutes()
+        deviceTokenRoutes()
     }
 }

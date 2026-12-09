@@ -4,6 +4,9 @@ import com.focusup.model.ErrorResponse
 import com.focusup.model.SesionRequest
 import com.focusup.model.ValidarRequest
 import com.focusup.repository.EstudioRepository
+import com.focusup.repository.GrupoRepository
+import com.focusup.repository.UsuarioRepository
+import com.focusup.services.FcmService
 import io.ktor.http.*
 import io.ktor.http.content.*
 import io.ktor.server.request.*
@@ -46,6 +49,24 @@ fun Route.estudioRoutes() {
                 return@post
             }
             val r = withContext(Dispatchers.IO) { EstudioRepository.crearEvidencia(sid, img) }
+
+            // Notificación push asíncrona a docentes asignados al estudiante
+            runCatching {
+                val estudianteId = EstudioRepository.obtenerEstudianteIdDeSesion(sid)
+                if (estudianteId != null) {
+                    val estudianteObj = UsuarioRepository.buscarPorId(estudianteId)
+                    val nombreEstudiante = estudianteObj?.nombre ?: "El estudiante"
+                    val docenteIds = GrupoRepository.obtenerPorEstudianteId(estudianteId).map { it.docenteId }.distinct()
+                    if (docenteIds.isNotEmpty()) {
+                        FcmService.enviarNotificacionAUsuariosAsync(
+                            usuarioIds = docenteIds,
+                            titulo = "Nueva evidencia",
+                            cuerpo = "$nombreEstudiante envió su evidencia de estudio"
+                        )
+                    }
+                }
+            }
+
             call.respond(HttpStatusCode.Created, r)
         } catch (e: Exception) {
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("No se pudo guardar la evidencia: ${e.message}"))
@@ -84,8 +105,30 @@ fun Route.estudioRoutes() {
                 return@put
             }
             val ok = withContext(Dispatchers.IO) { EstudioRepository.validar(id, req.estado, req.comentario) }
-            if (ok) call.respond(HttpStatusCode.OK, EstudioRepository.estado(id)!!)
-            else call.respond(HttpStatusCode.NotFound, ErrorResponse("Evidencia no encontrada."))
+            if (ok) {
+                // Notificación push asíncrona al estudiante
+                runCatching {
+                    val estudianteId = EstudioRepository.obtenerEstudianteIdDeEvidencia(id)
+                    if (estudianteId != null) {
+                        if (req.estado == "APROBADA") {
+                            FcmService.enviarNotificacionAUsuarioAsync(
+                                usuarioId = estudianteId,
+                                titulo = "Evidencia validada",
+                                cuerpo = "Tu evidencia fue validada. ¡Tu celular se liberó!"
+                            )
+                        } else if (req.estado == "RECHAZADA") {
+                            FcmService.enviarNotificacionAUsuarioAsync(
+                                usuarioId = estudianteId,
+                                titulo = "Evidencia rechazada",
+                                cuerpo = "Tu evidencia fue rechazada por el docente."
+                            )
+                        }
+                    }
+                }
+                call.respond(HttpStatusCode.OK, EstudioRepository.estado(id)!!)
+            } else {
+                call.respond(HttpStatusCode.NotFound, ErrorResponse("Evidencia no encontrada."))
+            }
         } catch (e: Exception) {
             call.respond(HttpStatusCode.BadRequest, ErrorResponse("Solicitud inválida: ${e.message}"))
         }
